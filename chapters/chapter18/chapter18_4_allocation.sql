@@ -1,4 +1,4 @@
--- Chapter 18: cost allocation (section "Reconciling a shared compute allocation").
+-- Chapter 18: cost allocation (section "Allocating shared warehouse credits to cost centers").
 -- Run the setup script first. Independent of the role and isolation worksheets.
 -- Prerequisites: sandbox account; setup completed.
 -- Validation: official Snowflake docs checked October 2026; SQL run live October 2026.
@@ -60,12 +60,16 @@ HAVING COALESCE(SUM(a.allocation_share), 0) <> 1
     OR MIN(a.allocation_share) <= 0;
 
 -- BLOCK: allocation; run only after ALL validations pass
+-- DIRECT_CREDITS is consumption that queries used, IDLE_CREDITS is the allocated
+-- overhead no query used, and COMPUTE_CREDITS is their sum. Unresolved hours are
+-- the rows the mapping validation returns; they never reach this block.
 USE ROLE COST_READER;
 USE WAREHOUSE ADMIN_WH;
 SELECT a.cost_center,
-       SUM(m.used_compute * a.allocation_share) AS compute_credits,
+       SUM(m.attributed_compute * a.allocation_share) AS direct_credits,
        SUM((m.used_compute - m.attributed_compute)
-           * a.allocation_share) AS idle_credits
+           * a.allocation_share) AS idle_credits,
+       SUM(m.used_compute * a.allocation_share) AS compute_credits
 FROM CONTROL_DB.COST.WAREHOUSE_HOURS m
 JOIN CONTROL_DB.COST.OWNERSHIP_MAP a
   ON m.account_key = a.account_key
@@ -75,19 +79,23 @@ JOIN CONTROL_DB.COST.OWNERSHIP_MAP a
 GROUP BY a.cost_center
 ORDER BY a.cost_center;
 
--- BLOCK: reconciliation; expect COMPUTE_DIFFERENCE = 0 and IDLE_DIFFERENCE = 0.
+-- BLOCK: reconciliation; expect DIRECT_DIFFERENCE, IDLE_DIFFERENCE and
+-- COMPUTE_DIFFERENCE all equal to 0.
 WITH source AS (
   SELECT SUM(used_compute) AS used_compute,
+         SUM(attributed_compute) AS direct,
          SUM(used_compute - attributed_compute) AS idle
   FROM CONTROL_DB.COST.WAREHOUSE_HOURS
 ), allocated AS (
   SELECT SUM(m.used_compute * a.allocation_share) AS used_compute,
+         SUM(m.attributed_compute * a.allocation_share) AS direct,
          SUM((m.used_compute - m.attributed_compute) * a.allocation_share) AS idle
   FROM CONTROL_DB.COST.WAREHOUSE_HOURS m
   JOIN CONTROL_DB.COST.OWNERSHIP_MAP a
     ON m.account_key = a.account_key AND m.warehouse_id = a.warehouse_id
    AND m.usage_start >= a.valid_from AND m.usage_start < a.valid_to
 )
-SELECT s.used_compute - a.used_compute AS compute_difference,
-       s.idle - a.idle AS idle_difference
+SELECT s.direct - a.direct AS direct_difference,
+       s.idle - a.idle AS idle_difference,
+       s.used_compute - a.used_compute AS compute_difference
 FROM source s CROSS JOIN allocated a;

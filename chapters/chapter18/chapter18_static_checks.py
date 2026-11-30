@@ -20,11 +20,12 @@ BANNED = [
     'comes down to', 'boils down to', 'non-negotiable', 'table stakes',
     'leverage', 'seamless', 'robust', 'delve', 'pivotal', 'crucial',
     'The fix is', 'The rule is', 'The takeaway', 'e.g.', 'i.e.', 'etc.',
+    'fixture', ' lands ',
 ]
 
 
 def check_repo():
-    sql_files = sorted(ROOT.glob('*.sql'))
+    sql_files = sorted(ROOT.glob('*.sql')) + sorted((ROOT / 'dcm_sandbox').rglob('*.sql'))
     for file in sql_files:
         text = file.read_text()
         assert text.startswith('-- Chapter 18'), file.name
@@ -35,8 +36,9 @@ def check_repo():
 
 def check_chapter(path):
     chapter = path.read_text()
-    repo_text = '\n'.join(p.read_text() for p in ROOT.iterdir()
-                          if p.is_file() and p.suffix in {'.sql', '.json', '.md', '.py'})
+    repo_text = '\n'.join(p.read_text() for p in ROOT.rglob('*')
+                          if p.is_file() and p.suffix in {'.sql', '.json', '.md', '.py', '.yml'}
+                          and 'request-review' not in p.parts)
     blocks = re.findall(r'```(\w+)\n(.*?)```', chapter, re.S)
     for language, block in blocks:
         assert block.strip() in repo_text, 'Unmatched chapter snippet: ' + block[:70]

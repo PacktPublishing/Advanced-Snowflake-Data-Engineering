@@ -24,8 +24,10 @@ class AllocationTests(unittest.TestCase):
     def test_known_totals_and_idle(self):
         result = allocate(self.hours, self.owners)
         self.assertEqual(result, {
-            'CC_PAYMENTS': {'compute': Decimal('18'), 'idle': Decimal('4.2')},
-            'CC_RISK': {'compute': Decimal('12'), 'idle': Decimal('2.8')},
+            'CC_PAYMENTS': {'direct': Decimal('13.8'), 'idle': Decimal('4.2'),
+                            'compute': Decimal('18')},
+            'CC_RISK': {'direct': Decimal('9.2'), 'idle': Decimal('2.8'),
+                        'compute': Decimal('12')},
         })
 
     def test_missing_owner(self):
@@ -91,9 +93,9 @@ class AllocationTests(unittest.TestCase):
             db.executemany('INSERT INTO OWNERSHIP_MAP VALUES(?,?,?,?,?,?)', [list(r.values()) for r in self.owners])
             rows = db.execute(body).fetchall()
         self.assertEqual([r[0] for r in rows], ['CC_PAYMENTS', 'CC_RISK'])
-        for row, expected in zip(rows, [(18, 4.2), (12, 2.8)]):
-            self.assertAlmostEqual(row[1], expected[0])
-            self.assertAlmostEqual(row[2], expected[1])
+        for row, expected in zip(rows, [(13.8, 4.2, 18), (9.2, 2.8, 12)]):
+            for actual, wanted in zip(row[1:], expected):
+                self.assertAlmostEqual(actual, wanted)
 
 
 class RequestTests(unittest.TestCase):

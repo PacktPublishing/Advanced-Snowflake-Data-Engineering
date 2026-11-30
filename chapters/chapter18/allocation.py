@@ -46,8 +46,9 @@ def allocate(hours, owners):
                 raise ValueError('overlapping ownership for a cost center')
         normalized.append((row, start, end, share))
     seen = set()
-    result = defaultdict(lambda: {'compute': Decimal(0), 'idle': Decimal(0)})
-    source_compute, source_idle = Decimal(0), Decimal(0)
+    result = defaultdict(lambda: {'direct': Decimal(0), 'idle': Decimal(0),
+                                  'compute': Decimal(0)})
+    source_compute, source_direct, source_idle = Decimal(0), Decimal(0), Decimal(0)
     for hour in hours:
         key = tuple(hour[k] for k in ('account_key', 'warehouse_id', 'usage_start'))
         if key in seen:
@@ -67,12 +68,16 @@ def allocate(hours, owners):
         if len(matches) != len({r['cost_center'] for r, _ in matches}):
             raise ValueError('duplicate cost-center assignment')
         for row, share in matches:
-            result[row['cost_center']]['compute'] += used * share
+            result[row['cost_center']]['direct'] += attributed * share
             result[row['cost_center']]['idle'] += (used - attributed) * share
+            result[row['cost_center']]['compute'] += used * share
         source_compute += used
+        source_direct += attributed
         source_idle += used - attributed
     if sum(r['compute'] for r in result.values()) != source_compute:
         raise ValueError('compute reconciliation failed')
+    if sum(r['direct'] for r in result.values()) != source_direct:
+        raise ValueError('direct reconciliation failed')
     if sum(r['idle'] for r in result.values()) != source_idle:
         raise ValueError('idle reconciliation failed')
     return dict(result)
@@ -80,4 +85,5 @@ def allocate(hours, owners):
 
 if __name__ == '__main__':
     for owner, amounts in sorted(allocate(*load_fixture()).items()):
-        print(owner, 'compute=', amounts['compute'], 'idle=', amounts['idle'])
+        print(owner, 'direct=', amounts['direct'], 'idle=', amounts['idle'],
+              'compute=', amounts['compute'])

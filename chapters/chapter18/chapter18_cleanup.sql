@@ -6,11 +6,16 @@
 -- USERADMIN drops roles. Dropping CONTROL_DB also drops PAYMENTS_BUDGET and the tag.
 -- All mutations remain commented to prevent accidental batch deletion.
 -- A generated self-service plan has its OWN cleanup.sql, not covered here.
+-- If you deployed the optional DCM project, drop its objects first: the sandbox
+-- database, warehouse and roles belong to PLATFORM_DEPLOYER, which SYSADMIN inherits.
+-- Dropping CONTROL_DB below also drops the CONTROL_DB.DCM project object.
 -- USE ROLE SYSADMIN;
 -- DROP WAREHOUSE IF EXISTS PAYMENTS_WH;
 -- DROP WAREHOUSE IF EXISTS RISK_WH;
 -- DROP WAREHOUSE IF EXISTS ADMIN_WH;
 -- DROP WAREHOUSE IF EXISTS PAYMENTS_SCRATCH_WH; -- exists only if the denial test failed
+-- DROP DATABASE IF EXISTS SS_PAYMENTS_SANDBOX;      -- optional DCM project only
+-- DROP WAREHOUSE IF EXISTS SS_PAYMENTS_SANDBOX_WH;  -- optional DCM project only
 -- DROP DATABASE IF EXISTS PAYMENTS_DB;
 -- DROP DATABASE IF EXISTS RISK_DB;
 -- DROP DATABASE IF EXISTS CONTROL_DB;
@@ -21,4 +26,8 @@
 -- DROP ROLE IF EXISTS RISK_READER;
 -- DROP ROLE IF EXISTS COST_READER;
 -- DROP ROLE IF EXISTS COST_ADMIN;
+-- DROP ROLE IF EXISTS SS_PAYMENTS_SANDBOX_BUILDER;  -- optional DCM project only
+-- DROP ROLE IF EXISTS SS_PAYMENTS_SANDBOX_READER;   -- optional DCM project only
+-- DROP ROLE IF EXISTS SS_PAYMENTS_SANDBOX_ADMIN;    -- optional DCM project only
+-- DROP ROLE IF EXISTS PLATFORM_DEPLOYER;            -- optional DCM project only
 -- Review SHOW results with an administrator to confirm the listed objects are absent.

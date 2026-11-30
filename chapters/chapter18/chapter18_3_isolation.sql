@@ -5,8 +5,6 @@
 -- Placeholders: none.
 -- Roles: SYSADMIN owns and configures warehouses; RISK_READER is a consumer.
 -- The denial protects the settlement deadline: Risk must not reach PAYMENTS_WH.
--- (Run live in October 2026 in the reverse direction, PAYMENTS_BUILDER to RISK_WH;
--- reversed October 14, same mechanism, pending a live run.)
 -- Stop on every error except the final, explicitly marked denial statement.
 
 -- BLOCK: workload-class settings

@@ -1,4 +1,4 @@
--- Chapter 18: OPTIONAL warehouse-hour source projection (section "Reconciling a shared compute allocation").
+-- Chapter 18: OPTIONAL warehouse-hour source projection (section "Allocating shared warehouse credits to cost centers").
 -- Independent SELECT; not needed for synthetic exercises. No setup changes here.
 -- Prerequisites: an approved reporting role with SNOWFLAKE.USAGE_VIEWER,
 -- and an approved reporting warehouse. Core COST_READER lacks that broad role.

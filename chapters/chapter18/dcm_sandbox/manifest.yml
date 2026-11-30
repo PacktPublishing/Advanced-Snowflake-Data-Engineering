@@ -1,0 +1,13 @@
+# Chapter 18: OPTIONAL DCM project for the Payments sandbox platform objects
+# (section "Releasing and maintaining the workspace").
+# Validation: official Snowflake docs checked November 2026; not yet run live.
+# Replace the account identifier with your own before the first plan.
+manifest_version: 2
+type: DCM_PROJECT
+default_target: SANDBOX
+
+targets:
+  SANDBOX:
+    account_identifier: <REPLACE: your-org-account>
+    project_name: CONTROL_DB.DCM.PAYMENTS_SANDBOX_PLATFORM
+    project_owner: PLATFORM_DEPLOYER

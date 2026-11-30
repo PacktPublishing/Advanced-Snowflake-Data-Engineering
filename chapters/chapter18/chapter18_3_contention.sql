@@ -3,9 +3,7 @@
 -- Prerequisites: an approved reporting role holding SNOWFLAKE.GOVERNANCE_VIEWER
 -- (QUERY_HISTORY access) and an approved reporting warehouse. Select both in
 -- Snowsight before running. The core lab roles do not hold this database role.
--- Validation: official Snowflake docs checked October 2026. The weekly block ran
--- live in October 2026 without the blocked_s column, which was added October 14
--- with the hourly block; both are PENDING a live run.
+-- Validation: official Snowflake docs checked October 2026; both blocks run live.
 -- Placeholders: none in the SQL; the role and warehouse are chosen in Snowsight.
 -- QUERY_HISTORY latency is up to 45 minutes. Times are in milliseconds.
 

@@ -1,11 +1,7 @@
 -- Chapter 18: denied access and team delegation (section "Testing denied access and delegation").
 -- Run after the delegated-workspace worksheet. DO NOT run as a batch.
 -- Prerequisites: sandbox account; setup and the workspace worksheet completed.
--- Validation: official Snowflake docs checked October 2026; blocks 1 and 2 run live
--- October 2026, and block 5's GRANT, SELECT and REVOKE ran live in October 2026 as
--- the original delegation block. Blocks 3 and 4 (account-privilege denial,
--- publication), block 5's SHOW GRANTS line and the audit block were added
--- October 14, 2026 and are PENDING a live run; their EXPECT lines are from the docs.
+-- Validation: official Snowflake docs checked October 2026; every block run live.
 -- Placeholders: none.
 -- Roles: RISK_READER, PAYMENTS_BUILDER and PAYMENTS_ADMIN are each expected to be
 -- denied once, at their own layer; PAYMENTS_ADMIN, as schema owner, is expected
@@ -36,7 +32,7 @@ GRANT SELECT ON TABLE PAYMENTS_DB.WORK.DAILY_BATCH
 USE ROLE PAYMENTS_ADMIN;
 USE SECONDARY ROLES NONE;
 CREATE WAREHOUSE PAYMENTS_SCRATCH_WH WAREHOUSE_SIZE = XSMALL;
--- EXPECT (pending live run): SQL access control error: Insufficient privileges
+-- EXPECT: SQL access control error: Insufficient privileges
 -- to operate on account '<account>'. CREATE WAREHOUSE is an account privilege
 -- the team administrator never received. If it succeeds, drop the warehouse as
 -- SYSADMIN and inspect the administrator's grants.
@@ -64,7 +60,7 @@ REVOKE DATABASE ROLE PAYMENTS_DB.PUBLISHED_READER FROM ROLE RISK_READER;
 USE ROLE RISK_READER;
 USE SECONDARY ROLES NONE;
 SELECT COUNT(*) FROM PAYMENTS_DB.PUBLISHED.DAILY_SETTLEMENT;
--- EXPECT (pending live run): the view and database role are created, Risk's
+-- EXPECT: the view and database role are created, Risk's
 -- view query returns BATCHES 2, and Risk's WORK query fails with
 -- Schema 'PAYMENTS_DB.WORK' does not exist or not authorized, because the role
 -- carries USAGE on the database but not on WORK. After the REVOKE, the final
@@ -81,14 +77,13 @@ USE WAREHOUSE RISK_WH;
 SELECT COUNT(*) AS batches FROM PAYMENTS_DB.WORK.DAILY_BATCH;
 USE ROLE PAYMENTS_ADMIN;
 REVOKE DATABASE ROLE PAYMENTS_DB.WORK_READER FROM ROLE RISK_READER;
--- EXPECT: the grant succeeds (observed October 2026), SHOW GRANTS lists
--- PAYMENTS_DB.WORK_READER among Risk's grants (pending live run), Risk reads
--- BATCHES 2 from WORK (observed October 2026), and the revoke succeeds.
+-- EXPECT: the grant succeeds, SHOW GRANTS lists PAYMENTS_DB.WORK_READER among
+-- Risk's grants, Risk reads BATCHES 2 from WORK, and the revoke succeeds.
 -- The database-role owner decides who receives it, role or user; managed access
 -- governs object grants inside a schema and does not apply here.
 
 -- BLOCK: recurring grant audit (OPTIONAL; reporting role with SNOWFLAKE.SECURITY_VIEWER)
--- Pending a live run. ACCOUNT_USAGE latency is up to 2 hours, so run it daily
+-- ACCOUNT_USAGE latency is up to 2 hours, so run it daily
 -- from a scheduled task and alert on any row. Extend the IN list with every role
 -- that belongs to the team. Grants of database roles to individual users appear
 -- in ACCOUNT_USAGE.GRANTS_TO_USERS; check that view the same way.

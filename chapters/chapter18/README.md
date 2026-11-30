@@ -11,7 +11,7 @@ noisy-neighbor detection are included as optional files.
 
 Official Snowflake documentation checked October 2026. Local Python checks run
 with Python 3.12. The scripts require Python 3.11+ and only the standard library.
-Seventeen local tests cover allocation arithmetic, invalid mappings, date boundaries,
+Seventeen local tests cover allocation arithmetic (direct, idle and total credits), invalid mappings, date boundaries,
 request rejection, deterministic plans, the committed sample plan, the team-admin
 handoff in generated plans, and output overwrite protection. One test executes the
 allocation SELECT through SQLite after removing its table qualifiers; this verifies
@@ -19,14 +19,8 @@ relational arithmetic, not Snowflake dialect compatibility.
 `chapter18_static_checks.py --chapter <manuscript>` confirms that every code block
 in the chapter appears verbatim in this folder.
 
-**Every SQL script in this folder was run against a live Snowflake account in
-October 2026**, with additions from October 14 that are pending a live run: the
-team administrator's CREATE WAREHOUSE denial, the publication block (view in
-PUBLISHED, PUBLISHED_READER database role), the SHOW GRANTS audit line in the
-WORK_READER block and the grant-audit query in the denials worksheet, the
-reversed warehouse denial (Risk to PAYMENTS_WH), DROP SCHEMA PAYMENTS_DB.PUBLIC in
-setup, and the blocked_s column and hourly block in the contention script. The
-October run changed only the organization query, which now documents two paths
+**Every SQL lab script in this folder was run against a live Snowflake account.**
+The first run changed only the organization query, which now documents two paths
 (see below). Performance isolation under load and deployment of a generated
 self-service plan were not exercised.
 
@@ -43,16 +37,18 @@ self-service plan were not exercised.
 | `chapter18_3_isolation.sql` | Verifying the warehouse boundary | Setup completed; final statement must fail |
 | `chapter18_3_contention.sql` | Detecting noisy neighbors and planning tenant growth (optional, weekly and hourly) | Reporting role with SNOWFLAKE.GOVERNANCE_VIEWER |
 | `chapter18_4_tags.sql` | Defining the chargeback ledger (optional) | Enterprise Edition; reporting role with SNOWFLAKE.GOVERNANCE_VIEWER and SNOWFLAKE.USAGE_VIEWER |
-| `chapter18_4_allocation.sql` | Reconciling a shared compute allocation | Setup completed; stop on any validation exception |
-| `chapter18_4_source.sql` | Reconciling a shared compute allocation (optional account projection) | Reporting role with SNOWFLAKE.USAGE_VIEWER |
+| `chapter18_4_allocation.sql` | Allocating shared warehouse credits to cost centers | Setup completed; stop on any validation exception |
+| `chapter18_4_source.sql` | Allocating shared warehouse credits to cost centers (optional account projection) | Reporting role with SNOWFLAKE.USAGE_VIEWER |
 | `chapter18_4_budget.sql` | Applying team budgets | Setup completed; ACCOUNTADMIN for the first block only |
 | `request.json` | Validating a provisioning request, step 1 | Local validator |
 | `request_over_limit.json` | Validating a provisioning request, step 4 | Local validator; must be rejected |
 | `selfservice.py` | Validating a provisioning request | Python 3.11+, no Snowflake credentials |
 | `sample_plan.sql` | Validating a provisioning request, step 3 | Generator output for `request.json`, committed for review |
 | `warehouse_hours.csv`, `ownership_map.csv` | Allocation fixture | Same synthetic rows as the setup script |
-| `allocation.py` | Reconciling a shared compute allocation, step 3 | Python standard library |
+| `allocation.py` | Allocating shared warehouse credits to cost centers, step 3 | Python standard library |
 | `test_local.py` | Local correctness checks | Python standard library |
+| `chapter18_5_dcm_bootstrap.sql` | Releasing and maintaining the workspace (optional DCM version) | ACCOUNTADMIN once; setup completed |
+| `dcm_sandbox/manifest.yml`, `dcm_sandbox/sources/definitions/sandbox_platform.sql` | Releasing and maintaining the workspace (optional DCM version) | Snowflake CLI with DCM; bootstrap completed |
 | `chapter18_static_checks.py` | Repo and manuscript alignment | Python standard library |
 | `chapter18_cleanup.sql` | End-of-chapter cleanup | Review and uncomment selected statements |
 
@@ -128,8 +124,9 @@ in the organization account, so Path B is the interim route.
   finds such grants after the fact. Publishing through
   PUBLISHED is a policy enforced by audit, not by privileges.
 - Isolation: PAYMENTS_WH statement timeout 1800; RISK_WH concurrency 4, queued timeout 60.
-- Allocation: CC_PAYMENTS gets 18 compute credits and 4.2 idle; CC_RISK gets 12 and 2.8.
-- Reconciliation: both compute and idle differences are zero.
+- Allocation: CC_PAYMENTS gets 13.8 direct and 4.2 idle credits, 18 in total; CC_RISK
+  gets 9.2 direct and 2.8 idle, 12 in total.
+- Reconciliation: the direct, idle and compute differences are all zero.
 - Budget: GET_SPENDING_LIMIT returns 20; one linked resource, PAYMENTS_WH.
 - Self-service: VALIDATED receipt, NOT_APPROVED, NOT_DEPLOYED; no SQL execution.
 
@@ -148,7 +145,10 @@ python3 -m unittest -v test_local.py
 python3 allocation.py
 ```
 
-All 17 tests pass and the allocation prints the two cost-center rows above.
+All 17 tests pass and the allocation prints the two cost-center rows above. The
+Python check is a second, independent implementation with exact decimals: if an
+edit to the SQL breaks the arithmetic, the two results disagree before anyone
+publishes a charge, and the check runs in CI without Snowflake credentials.
 
 The sample request expires on October 14, 2026, so the fixed validation date keeps
 the lab reproducible:
@@ -211,3 +211,31 @@ account and warehouse identifiers.
 - [Warehouse metering](https://docs.snowflake.com/en/sql-reference/account-usage/warehouse_metering_history)
 - [Budgets](https://docs.snowflake.com/en/user-guide/budgets)
 - [Budget custom actions](https://docs.snowflake.com/en/user-guide/budgets/custom-actions)
+
+## Optional: the sandbox plan as a DCM project
+
+`dcm_sandbox/` holds the platform half of `sample_plan.sql` as DCM definitions:
+the three sandbox roles, the warehouse with its cost-center comment, the database,
+and the ownership handoff to `SS_PAYMENTS_SANDBOX_ADMIN`. The resource monitor stays
+an ACCOUNTADMIN step because DCM does not manage monitors. The schemas and grants
+inside the database belong to the team and go in a second project owned by
+`SS_PAYMENTS_SANDBOX_ADMIN`.
+
+Not yet run live. To try it after the setup script:
+
+1. Run `chapter18_5_dcm_bootstrap.sql` once as ACCOUNTADMIN.
+2. Replace the account identifier in `dcm_sandbox/manifest.yml`.
+3. From `dcm_sandbox/`, using a role that holds PLATFORM_DEPLOYER:
+
+```bash
+snow dcm create --target SANDBOX --if-not-exists
+snow dcm plan --target SANDBOX
+snow dcm deploy --target SANDBOX --alias "Payments sandbox platform objects"
+snow dcm plan --target SANDBOX
+```
+
+The first plan lists the three roles, the warehouse, the database and the grants as
+new objects. The second plan, after the deploy, reports no changes. To see drift,
+change the warehouse's AUTO_SUSPEND in a worksheet and plan again: the plan proposes
+setting it back to 60.
+

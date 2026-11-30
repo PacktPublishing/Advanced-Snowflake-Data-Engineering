@@ -1,8 +1,7 @@
 -- Chapter 18: common bootstrap for all SQL exercises.
 -- Independent of earlier chapters. Run once in a sandbox; stop on the FIRST error.
 -- Prerequisites: USERADMIN, SECURITYADMIN and SYSADMIN available.
--- Validation: official Snowflake docs checked October 2026; SQL run live October 2026,
--- except DROP SCHEMA PAYMENTS_DB.PUBLIC, added October 14 and pending a live run.
+-- Validation: official Snowflake docs checked October 2026; SQL run live.
 -- Placeholders: none. Every name is a reserved lab name listed in the README.
 -- Roles: USERADMIN creates roles; SECURITYADMIN builds the hierarchy and assigns
 -- roles; SYSADMIN owns central objects and hands PAYMENTS_DB to PAYMENTS_ADMIN.
